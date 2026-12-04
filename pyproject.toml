@@ -1,0 +1,41 @@
+[build-system]
+requires = ["hatchling>=1.27,<2"]
+build-backend = "hatchling.build"
+
+[project]
+name = "symphony-xts-terminal"
+version = "0.1.0"
+description = "Independent local read-only web terminal for Symphony XTS and Jainam XTS API users"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{name = "Sreenivasulu Malkari"}]
+dependencies = ["symphony-xts-mcp-agent @ git+https://github.com/malkarisreenivasulu/symphony-xts-mcp-agent.git@38aabf683bd2ce7adc8500e54c88cb7c666b0ac5"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8,<10", "build>=1.2,<2", "ruff>=0.12,<1", "pip-audit>=2.9,<3"]
+
+[project.scripts]
+xts-terminal = "xts_terminal.cli:main"
+
+[project.urls]
+Homepage = "https://malkarisreenivasulu.github.io/symphony-xts-terminal/"
+Repository = "https://github.com/malkarisreenivasulu/symphony-xts-terminal"
+
+[tool.hatch.metadata]
+allow-direct-references = true
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/xts_terminal"]
+
+[tool.hatch.build.targets.sdist]
+include = ["/src", "/tests", "/docs", "/scripts", "/.github", "/pyproject.toml", "/package.json", "/package-lock.json", "/README.md", "/LICENSE", "/SECURITY.md", "/CHANGELOG.md", "/.gitignore"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I"]

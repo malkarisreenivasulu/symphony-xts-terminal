@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      name="description"
+      content="Step-by-step setup for a local, read-only Symphony XTS terminal. Marketwatch, order/trade books, portfolio, funds, profile and charts, with your own broker sessions."
+    />
+    <title>XTS Terminal · Setup, screenshots and guide</title>
+    <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="terminal.css" />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta property="og:title" content="XTS Terminal — Setup and screenshots" />
+    <meta
+      property="og:image"
+      content="https://malkarisreenivasulu.github.io/symphony-xts-terminal/shots/overview.png"
+    />
+  </head>
+  <body class="body-guide">
+    <header class="topbar">
+      <a class="brand" href="index.html"
+        ><span class="brand-mark">x<span>t</span></span
+        ><span>XTS<span class="brand-light">Terminal</span></span></a
+      >
+      <div class="header-actions">
+        <a class="button" href="index.html">Explore demo</a
+        ><a
+          class="button primary"
+          href="https://github.com/malkarisreenivasulu/symphony-xts-terminal"
+          >Get the code</a
+        >
+      </div>
+    </header>
+    <article class="guide">
+      <span class="eyebrow">FOR SYMPHONY XTS &amp; JAINAM XTS API USERS</span>
+      <h1>Your API account,<br />finally in view.</h1>
+      <p class="guide-lead">
+        A calm, read-only workspace for the things you check every day. Follow
+        your watchlist, inspect orders and fills, understand your portfolio, and
+        study the chart—all from your browser.
+      </p>
+      <div class="guide-actions">
+        <a class="button primary" href="index.html">Try the interactive demo</a
+        ><a class="button" href="#setup">Set up your own account</a>
+      </div>
+      <div class="callout">
+        <strong>Independent. Local-first. Read-only.</strong> The public demo
+        and every screenshot use synthetic data. Your real account runs through
+        your own local Python backend. No tokens go into GitHub Pages, browser
+        storage or this demo.
+      </div>
+      <img
+        class="guide-image"
+        src="shots/overview.png"
+        alt="Actual XTS Terminal overview screenshot showing the synthetic demo, marketwatch, account metrics, chart and order book"
+        width="1600"
+        height="1100"
+      />
+      <h2>From raw API responses to a usable workspace.</h2>
+      <p>
+        The interface takes cues from familiar trading terminals: a persistent
+        watchlist, clear account sections, searchable tables and an
+        instrument-linked chart. It is an original community interface, not a
+        clone or an official product of Symphony, Jainam, Kite or Groww.
+      </p>
+      <ul>
+        <li>
+          <strong>Marketwatch:</strong> search your broker’s contract master,
+          keep up to 50 instruments, refresh quotes and open linked charts.
+        </li>
+        <li>
+          <strong>Order and trade books:</strong> read existing activity, filter
+          statuses, sort records and export the current table as CSV.
+        </li>
+        <li>
+          <strong>Positions and holdings:</strong> see broker-reported
+          quantities, prices and available MTM; missing fields remain unknown.
+        </li>
+        <li>
+          <strong>Funds and profile:</strong> inspect balance groups separately
+          and review redacted account fields.
+        </li>
+        <li>
+          <strong>Charts:</strong> completed-candle ADX/DMI, RSI, Supertrend,
+          EMA/SMA and candle-based VWAP, with adjustable parameters and drawing
+          tools.
+        </li>
+      </ul>
+      <div class="guide-gallery">
+        <figure>
+          <img
+            loading="lazy"
+            src="shots/orders.png"
+            alt="Synthetic order book with filled and open orders, search and CSV export"
+          />
+          <figcaption>
+            Read existing orders. Filter, inspect and export.
+          </figcaption>
+        </figure>
+        <figure>
+          <img
+            loading="lazy"
+            src="shots/positions.png"
+            alt="Synthetic position overview with quantities and broker-reported MTM"
+          />
+          <figcaption>
+            Review positions with explicit accounting limits.
+          </figcaption>
+        </figure>
+        <figure>
+          <img
+            loading="lazy"
+            src="shots/charts.png"
+            alt="Synthetic candlestick chart with ADX, RSI, Supertrend, VWAP and moving averages"
+          />
+          <figcaption>
+            Study price, direction and trend strength together.
+          </figcaption>
+        </figure>
+        <figure>
+          <img
+            loading="lazy"
+            src="shots/funds.png"
+            alt="Synthetic funds page with available margin, cash, margin utilized and collateral"
+          />
+          <figcaption>
+            Keep cash, collateral and margin groups distinct.
+          </figcaption>
+        </figure>
+      </div>
+      <h2 id="setup">Your first local session, step by step.</h2>
+      <p>
+        You need Python 3.11 or newer, Git, your own API-enabled XTS broker
+        account, the correct HTTPS endpoint prefixes, and valid existing
+        sessions. Your broker controls entitlements, token renewal and data
+        availability.
+      </p>
+      <div class="steps">
+        <section class="step">
+          <h3>Get your own broker API access.</h3>
+          <p>
+            Use your broker’s approved developer portal or SDK flow. Obtain a
+            Marketdata session for prices/charts and an Interactive session for
+            account reads. The tokens are separate. An app key or secret is not
+            a session token. This project does not sign in or rotate broker
+            sessions.
+          </p>
+        </section>
+        <section class="step">
+          <h3>Download and create an isolated environment.</h3>
+          <pre><code>git clone --branch v0.1.0 https://github.com/malkarisreenivasulu/symphony-xts-terminal.git
+cd symphony-xts-terminal
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install .</code></pre>
+          <p>
+            On Windows PowerShell use <code>py -3 -m venv .venv</code>, then
+            <code>.venv\Scripts\Activate.ps1</code>. Use
+            <code>python</code> after activation. Git is required to install the
+            pinned shared XTS core.
+          </p>
+        </section>
+        <section class="step">
+          <h3>Configure privately, in your terminal.</h3>
+          <pre><code>python -m xts_terminal configure
+python -m xts_terminal doctor</code></pre>
+          <p>
+            Enter the complete broker HTTPS base URLs, including the appropriate
+            <code>/interactive</code> or <code>/1interactive</code> and
+            <code>/apimarketdata</code> or
+            <code>/apibinarymarketdata</code> prefixes. Paste existing tokens
+            into hidden prompts. They stay in your private per-user
+            configuration outside the repository.
+          </p>
+          <p>
+            Already using Symphony XTS MCP Agent? This terminal reuses the same
+            configuration and existing sessions. It does not create competing
+            logins.
+          </p>
+        </section>
+        <section class="step">
+          <h3>Start the browser workspace.</h3>
+          <pre><code>python -m xts_terminal run</code></pre>
+          <p>
+            Open <strong>http://127.0.0.1:8770</strong> on the same computer.
+            Configure only the services you need. The local terminal shows
+            unavailable states until your own sessions are valid; it never
+            substitutes demo account data.
+          </p>
+        </section>
+        <section class="step">
+          <h3>Add an instrument, then review your account.</h3>
+          <p>
+            Use the + button in Marketwatch to search your current broker
+            master. Verify the exchange, ID and expiry. Open order/trade books
+            and account sections from the navigation. Click an instrument to
+            open its chart. Turn on auto refresh when wanted; it refreshes
+            snapshots while the page is visible.
+          </p>
+        </section>
+      </div>
+      <h2>Know exactly what you are looking at.</h2>
+      <p>
+        This preview reads broker REST snapshots. Optional auto refresh requests
+        quotes every five seconds and the active account/chart view about every
+        thirty seconds. It is not tick streaming or exchange TBT. Receipt time
+        is not proof of exchange freshness. Rate-limit errors stop automatic
+        refresh.
+      </p>
+      <p>
+        Broker-specific response shapes, timestamp and price units, expired
+        contracts and history limits can differ. Unsupported table shapes retain
+        an inspectable sanitized raw response. MTM is displayed only where
+        reported; the terminal does not guess derivative multipliers or infer
+        missing realized profit and charges. VWAP is a candle approximation, not
+        exact trade-turnover VWAP.
+      </p>
+      <p>
+        No buy, sell, cancel, modify, square-off or funds-transfer actions
+        exist. The underlying broker token may still have authority outside this
+        tool. Keep it private and do not expose your local backend publicly.
+      </p>
+      <div class="guide-actions">
+        <a
+          class="button primary"
+          href="https://github.com/malkarisreenivasulu/symphony-xts-terminal#readme"
+          >Full documentation</a
+        ><a
+          class="button"
+          href="https://github.com/malkarisreenivasulu/symphony-xts-terminal/releases"
+          >Download release</a
+        ><a
+          class="button"
+          href="https://github.com/malkarisreenivasulu/symphony-xts-terminal/issues"
+          >Report a sanitized issue</a
+        >
+      </div>
+      <footer class="guide-footer">
+        Built by Sreenivasulu Malkari · Independent community software · MIT
+        licensed<br />Charts: OpenAlgo Charts 2.7.5, Apache-2.0. No affiliation
+        or endorsement by Symphony, Jainam, Zerodha or Groww. Screenshots show
+        this actual interface with synthetic data.
+      </footer>
+    </article>
+    <script>
+      document.querySelectorAll("pre").forEach((pre) => {
+        const button = document.createElement("button");
+        button.className = "copy-button";
+        button.textContent = "Copy";
+        button.addEventListener("click", async () => {
+          try {
+            await navigator.clipboard.writeText(
+              pre.querySelector("code").textContent,
+            );
+            button.textContent = "Copied";
+            setTimeout(() => (button.textContent = "Copy"), 1500);
+          } catch {
+            button.textContent = "Select and copy";
+          }
+        });
+        pre.append(button);
+      });
+    </script>
+  </body>
+</html>

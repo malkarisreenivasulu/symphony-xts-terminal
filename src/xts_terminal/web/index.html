@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      name="description"
+      content="An independent, read-only browser terminal for Symphony XTS and Jainam XTS API users. Explore a synthetic demo, then run locally with your own broker sessions."
+    />
+    <meta
+      property="og:title"
+      content="XTS Terminal — Your API account, finally in view."
+    />
+    <meta
+      property="og:description"
+      content="Marketwatch, orders, trades, portfolio and trend charts. An independent local-first, read-only terminal."
+    />
+    <meta
+      property="og:image"
+      content="https://malkarisreenivasulu.github.io/symphony-xts-terminal/shots/overview.png"
+    />
+    <title>XTS Terminal · Your API account, in view</title>
+    <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="terminal.css" />
+    <script defer src="runtime.js"></script>
+    <script defer src="demo.js"></script>
+    <script defer src="studies.js"></script>
+    <script defer src="vendor/openalgo-charts.standalone.js"></script>
+    <script defer src="vendor/openalgo-charts.draw.standalone.js"></script>
+    <script
+      defer
+      src="vendor/openalgo-charts.indicators.standalone.js"
+    ></script>
+    <script defer src="vendor/openalgo-charts.widget.standalone.js"></script>
+    <script defer src="terminal.js"></script>
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to workspace</a>
+    <header class="topbar">
+      <a class="brand" href="#overview"
+        ><span class="brand-mark">x<span>t</span></span
+        ><span>XTS<span class="brand-light">Terminal</span></span
+        ><span class="community">COMMUNITY EDITION</span></a
+      >
+      <div class="header-center">
+        <span class="read-only">Read-only workspace</span
+        ><span id="header-source">Synthetic demo</span>
+      </div>
+      <div class="header-actions">
+        <a href="guide.html" class="button subtle">Setup guide</a
+        ><a
+          href="https://github.com/malkarisreenivasulu/symphony-xts-terminal"
+          class="icon-button"
+          aria-label="View GitHub repository"
+          ><svg viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M9 19c-4 1-4-2-5-2m10 4v-3.4a3 3 0 0 0-.8-2.3C16 15 19 14 19 9a4.8 4.8 0 0 0-1.3-3.4A4.4 4.4 0 0 0 17.6 2S16.5 1.7 14 3.3a13 13 0 0 0-6 0C5.5 1.7 4.4 2 4.4 2a4.4 4.4 0 0 0-.1 3.6A4.8 4.8 0 0 0 3 9c0 5 3 6 5.8 6.3A3 3 0 0 0 8 17.6V21"
+            /></svg></a
+        ><button
+          id="profile-shortcut"
+          class="avatar"
+          aria-label="View account profile"
+        >
+          SI
+        </button>
+      </div>
+    </header>
+    <div id="mode-banner" class="demo-banner">
+      <span
+        ><strong>Explore the demo.</strong> All prices, trades and balances are
+        synthetic. No broker is connected.</span
+      ><a href="guide.html">Connect your own XTS account locally</a>
+    </div>
+    <div class="app-shell">
+      <nav class="navigation" aria-label="Main navigation">
+        <div id="nav-items"></div>
+        <div class="nav-bottom">
+          <a href="guide.html" class="nav-item" data-icon="help">Quick start</a>
+          <div class="nav-note">
+            <strong>Built for your API.</strong
+            ><span>Independent. Local-first.<br />Manual execution.</span>
+          </div>
+        </div>
+      </nav>
+      <aside class="marketwatch" aria-label="Marketwatch">
+        <div class="watch-head">
+          <div>
+            <span class="eyebrow">YOUR LIST</span>
+            <h2>Marketwatch <span id="watch-count">0</span></h2>
+          </div>
+          <button
+            id="add-instrument"
+            class="icon-button"
+            aria-label="Add instrument"
+          >
+            +
+          </button>
+        </div>
+        <label class="watch-filter"
+          ><span aria-hidden="true">⌕</span
+          ><input
+            id="watch-search"
+            placeholder="Filter your watchlist"
+            aria-label="Filter watchlist"
+          /><kbd>/</kbd></label
+        >
+        <div class="watch-tabs">
+          <span class="active">My watchlist</span
+          ><span id="watch-label">Sample quotes</span>
+        </div>
+        <div id="watch-list"></div>
+        <div class="watch-bottom">
+          <button id="watch-refresh" class="button subtle">
+            Refresh quotes</button
+          ><span id="quote-stamp">Demo snapshot</span>
+          <p>
+            Quote snapshots · No streaming<br />Verify broker timestamps and
+            units.
+          </p>
+        </div>
+      </aside>
+      <main id="main" tabindex="-1">
+        <div class="page-heading">
+          <div>
+            <p class="eyebrow" id="page-eyebrow">YOUR WORKSPACE, AT A GLANCE</p>
+            <h1 id="page-title">Overview</h1>
+            <p id="page-description">
+              A clear view of your positions, portfolio and account.
+            </p>
+          </div>
+          <div class="page-actions">
+            <span id="snapshot-label">Illustrative snapshot</span
+            ><button id="refresh" class="button">
+              <span aria-hidden="true">↻</span> Refresh
+            </button>
+          </div>
+        </div>
+        <div id="notice" role="status" aria-live="polite"></div>
+        <section id="content"></section>
+        <footer class="workspace-footer">
+          <span
+            ><b>XTS Terminal</b> · Independent community software by
+            Sreenivasulu Malkari</span
+          ><span
+            >No order placement · <a href="guide.html">Documentation</a></span
+          >
+        </footer>
+      </main>
+    </div>
+    <dialog id="instrument-dialog">
+      <div class="dialog-heading">
+        <div>
+          <span class="eyebrow">FIND AN INSTRUMENT</span>
+          <h2>Add to marketwatch</h2>
+        </div>
+        <button
+          id="close-dialog"
+          class="icon-button"
+          aria-label="Close instrument search"
+        >
+          ×
+        </button>
+      </div>
+      <label
+        >Search your broker’s current contract master<input
+          id="instrument-search"
+          placeholder="Try RELIANCE, NIFTY or GOLD"
+          autocomplete="off"
+      /></label>
+      <div id="search-results"></div>
+      <p class="muted">
+        Verify the exchange, instrument ID and expiry before adding. Demo IDs
+        are illustrative.
+      </p>
+    </dialog>
+  </body>
+</html>
