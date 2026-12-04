@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "symphony-xts-terminal"
-version = "0.1.0"
+version = "0.1.1"
 description = "Independent local read-only web terminal for Symphony XTS and Jainam XTS API users"
 readme = "README.md"
 requires-python = ">=3.11"

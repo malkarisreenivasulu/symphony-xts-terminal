@@ -15,7 +15,7 @@ Obtain sessions using your broker's approved flow/SDK. Renew them outside this a
 ## Install on macOS or Linux
 
 ```sh
-git clone --branch v0.1.0 https://github.com/malkarisreenivasulu/symphony-xts-terminal.git
+git clone --branch v0.1.1 https://github.com/malkarisreenivasulu/symphony-xts-terminal.git
 cd symphony-xts-terminal
 python3 -m venv .venv
 source .venv/bin/activate
@@ -25,7 +25,7 @@ python -m pip install .
 ## Install on Windows PowerShell
 
 ```powershell
-git clone --branch v0.1.0 https://github.com/malkarisreenivasulu/symphony-xts-terminal.git
+git clone --branch v0.1.1 https://github.com/malkarisreenivasulu/symphony-xts-terminal.git
 cd symphony-xts-terminal
 py -3 -m venv .venv
 .venv\Scripts\Activate.ps1

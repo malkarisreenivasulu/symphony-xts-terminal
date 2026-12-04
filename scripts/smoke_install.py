@@ -20,7 +20,7 @@ client=TestClient(create_app(Service(lambda:Config())))
 assert client.get('/').status_code==200
 assert 'local' in client.get('/runtime.js').text
 assert client.get('/api/account/profile').json()['error']=='NOT_CONFIGURED'
-assert subprocess.check_output([sys.executable,'-m','xts_terminal','--version'],text=True).strip()=='0.1.0'
+assert subprocess.check_output([sys.executable,'-m','xts_terminal','--version'],text=True).strip()=='0.1.1'
 print('Fresh-wheel check passed: packaged UI/screenshots, CLI, offline backend and no demo account fallback.')
 """
 wheel = Path(sys.argv[1]).resolve(strict=True)

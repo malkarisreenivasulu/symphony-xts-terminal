@@ -56,7 +56,7 @@ tokens; an app key/secret is not a session. Obtain sessions through your broker'
 approved flow. Check [compatibility and limitations](docs/COMPATIBILITY.md).
 
 ```sh
-git clone --branch v0.1.0 https://github.com/malkarisreenivasulu/symphony-xts-terminal.git
+git clone --branch v0.1.1 https://github.com/malkarisreenivasulu/symphony-xts-terminal.git
 cd symphony-xts-terminal
 python3 -m venv .venv
 source .venv/bin/activate
@@ -126,7 +126,7 @@ python -m pytest -q
 python -m ruff check .
 python scripts/scan_secrets.py
 python -m build
-python scripts/smoke_install.py dist/symphony_xts_terminal-0.1.0-py3-none-any.whl
+python scripts/smoke_install.py dist/symphony_xts_terminal-0.1.1-py3-none-any.whl
 ```
 
 Browser check: start a static server on port 8792 for `src/xts_terminal/web`, install

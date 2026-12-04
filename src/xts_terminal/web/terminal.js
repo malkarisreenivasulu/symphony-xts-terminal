@@ -1,7 +1,7 @@
 "use strict";
 (() => {
   const $ = (id) => document.getElementById(id),
-    demo = window.XTS_MODE !== "local";
+    demo = window.XTS_MODE === "demo";
   const state = {
     page: "overview",
     watch: [],
@@ -937,6 +937,19 @@
         : "Configure local sessions";
   }
   async function init() {
+    if (!["demo", "local"].includes(window.XTS_MODE)) {
+      $("mode-banner").textContent =
+        "Startup error: runtime configuration did not load. No account data has been loaded.";
+      $("header-source").textContent = "Runtime unavailable";
+      notice(
+        "Reload the page or restart the local terminal. The app will not assume demo or account mode.",
+      );
+      $("content").innerHTML = empty(
+        "Unable to start the workspace",
+        "Runtime configuration is unavailable. No sample or broker account values are shown.",
+      );
+      return;
+    }
     state.watch = readWatch();
     state.selected = state.watch[0] || null;
     if (!demo) {

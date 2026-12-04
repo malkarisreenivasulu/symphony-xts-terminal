@@ -158,6 +158,30 @@ const path = require("node:path");
   console.log(
     "Browser checks passed: all views, filters, sorting, CSV, watchlist add/remove, chart timeframes/settings, mobile, no API calls or external assets.",
   );
+  const startup = await browser.newPage();
+  const startupCalls = [];
+  startup.on("request", (r) => {
+    if (r.url().includes("/api/")) startupCalls.push(r.url());
+  });
+  await startup.route("**/runtime.js", (route) =>
+    route.fulfill({
+      status: 503,
+      contentType: "text/plain",
+      body: "Unavailable",
+    }),
+  );
+  await startup.goto(base + "/");
+  await startup.waitForFunction(() =>
+    document.querySelector("#content").textContent.includes("Unable to start"),
+  );
+  assert.match(
+    await startup.locator("#mode-banner").innerText(),
+    /Startup error/,
+  );
+  assert.ok(
+    !(await startup.locator("#content").innerText()).includes("1,90,900"),
+  );
+  assert.deepEqual(startupCalls, []);
   await browser.close();
 })().catch((error) => {
   console.error(error);
