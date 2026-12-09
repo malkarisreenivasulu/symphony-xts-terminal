@@ -1,8 +1,21 @@
 # Security and privacy
 
-The package uses the pinned read-only Symphony XTS MCP core. No execution, order
-mutation, funds transfer, position conversion or broker login/logout is exposed.
-The underlying API token may have broader authority outside this application.
+The pinned Symphony XTS MCP core remains read-only. Default local mode exposes no
+execution route. Explicit `run --enable-manual-orders` adds a separate fixed
+`POST /orders` broker adapter for user-confirmed LIMIT DAY entries only. It does
+not expose cancellation, modification, funds transfer, position conversion or
+broker login/logout. The underlying API token may have broader authority outside
+this application.
+
+The optional order route requires JSON and an explicit confirmation header, and
+validates exact fields, supported products/segments, positive quantity/price and
+per-ticket caps. A bounded in-memory UUID record prevents repeat submissions for
+the same ticket during the process lifetime; it is not persistent recovery.
+No automatic write retries or redirects are performed. A network timeout can
+still mean the broker received an order. Check the broker order book before a new
+ticket, including after browser refresh or server restart. No protective exits
+are automatically attached. Tests use fake transports and never submit live
+broker orders.
 
 Credentials stay in a private user file/process environment, never GitHub Pages,
 source, screenshots, browser storage or a browser form. The public demo is entirely

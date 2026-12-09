@@ -35,3 +35,19 @@ The pinned custom Git dependency is not on PyPI and cannot be checked against th
 package database by pip-audit; its source and tests remain a separate review scope.
 Real-broker compatibility remains unverified for this preview; users must validate
 their own deployment, sessions, entitlement and response shapes.
+
+## Manual ticket and quote refresh revision — 9 December 2026
+
+75 Python tests pass, including disabled-by-default routing, strict ticket inputs,
+fixed broker payload mapping, explicit confirmation, acknowledgement vs fill,
+rejection/malformed responses, timeouts, UUID conflicts and concurrent duplicate
+submissions. All order POSTs use a fake transport at a synthetic broker endpoint.
+The local-mode browser suite now also covers saved-watchlist LTP on startup,
+main Refresh, read-only ticket preview, review without submission, explicit
+confirmation and duplicate-click suppression. Every API in that browser test is
+fulfilled by synthetic fixtures. The demo browser suite remains green.
+
+A separate local live read verified POWERGRID LTP and a manual-ticket preview.
+The live submission URL was blocked in that browser check, and Confirm was never
+clicked. Live order acceptance/fills, tick/lot eligibility and margin checks are
+not certified by these tests. No development validation submitted a live order.

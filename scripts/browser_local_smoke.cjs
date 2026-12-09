@@ -13,6 +13,9 @@ require("../src/xts_terminal/web/studies.js");
   const page = await browser.newPage();
   const errors = [],
     requests = [];
+  let manualEnabled = false,
+    manualRequests = 0,
+    quoteRequests = 0;
   page.on("pageerror", (e) => errors.push(e.message));
   const bars = Array.from({ length: 100 }, (_, i) => ({
     time: 1796700000 + i * 300,
@@ -38,6 +41,7 @@ require("../src/xts_terminal/web/studies.js");
         read_only: true,
         interactive_configured: false,
         marketdata_configured: true,
+        manual_orders_enabled: manualEnabled,
       };
     else if (url.pathname === "/api/search")
       data = {
@@ -51,6 +55,7 @@ require("../src/xts_terminal/web/studies.js");
         ],
       };
     else if (url.pathname === "/api/quotes") {
+      quoteRequests++;
       assert.deepEqual(request.postDataJSON(), [
         { exchangeSegment: 1, exchangeInstrumentID: 14977 },
       ]);
@@ -71,6 +76,18 @@ require("../src/xts_terminal/web/studies.js");
     } else if (url.pathname === "/api/analyze") {
       const payload = request.postDataJSON();
       data = XTSStudies.calculate(payload.bars, payload);
+    } else if (url.pathname === "/api/manual-order") {
+      assert.equal(manualEnabled, true);
+      manualRequests++;
+      const body = request.postDataJSON();
+      assert.equal(body.confirmed, true);
+      assert.equal(body.instrument_id, 14977);
+      assert.equal(body.quantity, 1);
+      assert.equal(body.product, "MIS");
+      assert.equal(body.side, "BUY");
+      assert.equal(request.headers()["x-xts-manual-order"], "confirmed");
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      data = { order_id: "SYNTHETIC-ORDER", status: "ACKNOWLEDGED" };
     } else throw new Error("Unexpected API route: " + url.pathname);
     await route.fulfill({
       contentType: "application/json",
@@ -110,19 +127,59 @@ require("../src/xts_terminal/web/studies.js");
     ),
     { symbol: "EXAMPLE", name: "", segment: 1, instrument: 14977 },
   );
+  // Read-only mode offers a preview but cannot send the confirmation.
+  await page.locator('[data-ticket="1:14977"][data-order-side="BUY"]').click();
+  await page.locator("#review-order").click();
+  assert.equal(await page.locator("#order-form").isVisible(), false);
+  assert.equal(await page.locator("#confirm-order").isDisabled(), true);
+  assert.equal(manualRequests, 0);
+  await page.locator("#close-order").click();
+  const beforeReload = quoteRequests;
   await page.reload();
+  await page.waitForFunction(
+    () => document.querySelector(".watch-price")?.textContent === "275.10",
+  );
+  assert.ok(
+    quoteRequests > beforeReload,
+    "Saved watchlists fetch LTP on startup",
+  );
+  const beforeRefresh = quoteRequests;
+  await page.locator("#refresh").click();
+  await page.waitForTimeout(300);
+  assert.ok(quoteRequests > beforeRefresh, "Main Refresh fetches LTP");
+  manualEnabled = true;
+  await page.reload();
+  await page.waitForFunction(
+    () => document.querySelector(".watch-price")?.textContent === "275.10",
+  );
+  await page.locator('[data-ticket="1:14977"][data-order-side="BUY"]').click();
+  await page.locator("#review-order").click();
+  assert.equal(manualRequests, 0, "Review alone never sends an order");
+  await page.locator("#confirm-order").evaluate((button) => {
+    button.click();
+    button.click();
+  });
+  await page.waitForFunction(() =>
+    document
+      .querySelector("#order-result")
+      .textContent.includes("SYNTHETIC-ORDER"),
+  );
+  assert.equal(manualRequests, 1, "Double-click confirms once");
+  assert.equal(await page.locator("#confirm-order").isDisabled(), true);
+  await page.locator("#close-order").click();
   await page.locator(".watch-row").waitFor();
   assert.equal(await page.locator(".watch-row").count(), 1);
   assert.deepEqual(errors, []);
   assert.ok(
     requests.every(
       (r) =>
-        r.method === "GET" || ["/api/quotes", "/api/analyze"].includes(r.path),
+        r.method === "GET" ||
+        ["/api/quotes", "/api/analyze", "/api/manual-order"].includes(r.path),
     ),
   );
   await browser.close();
   console.log(
-    "Local-mode browser regression passed: symbol aliases, add, immediate quote, linked chart, warnings and persistence; synthetic fixtures only.",
+    "Local-mode browser regression passed: symbols, startup/refresh LTP, charts, persistence and confirmed manual order with duplicate-click prevention; all APIs use synthetic fixtures.",
   );
 })().catch((e) => {
   console.error(e);

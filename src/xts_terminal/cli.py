@@ -25,6 +25,11 @@ def main():
         default="utc",
         help="Candle epoch convention: Jainam deployments may require ist-wall; default UTC stays strict.",
     )
+    run.add_argument(
+        "--enable-manual-orders",
+        action="store_true",
+        help="Enable user-confirmed LIMIT DAY orders; disabled by default.",
+    )
     sub.add_parser("configure", help="Configure your own endpoints/existing tokens in hidden terminal prompts")
     doctor = sub.add_parser("doctor", help="Check configuration without exposing secrets")
     doctor.add_argument("--online", action="store_true")
@@ -44,7 +49,10 @@ def main():
         parser.error("Choose an unprivileged port between 1024 and 65535.")
     print(f"XTS Terminal: http://127.0.0.1:{args.port}", flush=True)
     uvicorn.run(
-        create_app(TerminalService(loader=lambda: load(args.config), history_clock=args.history_clock)),
+        create_app(
+            TerminalService(loader=lambda: load(args.config), history_clock=args.history_clock),
+            manual_orders=args.enable_manual_orders,
+        ),
         host="127.0.0.1",
         port=args.port,
         log_level="warning",

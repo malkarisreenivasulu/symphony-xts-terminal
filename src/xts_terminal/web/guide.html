@@ -218,9 +218,11 @@ python -m xts_terminal doctor</code></pre>
         exact trade-turnover VWAP.
       </p>
       <p>
-        No buy, sell, cancel, modify, square-off or funds-transfer actions
-        exist. The underlying broker token may still have authority outside this
-        tool. Keep it private and do not expose your local backend publicly.
+        Default mode has no live order submission. Optional
+        --enable-manual-orders permits confirmed LIMIT DAY entries; no cancel,
+        modify, square-off or funds-transfer actions exist. The underlying
+        broker token may still have authority outside this tool. Keep it private
+        and do not expose your local backend publicly.
       </p>
       <div class="guide-actions">
         <a

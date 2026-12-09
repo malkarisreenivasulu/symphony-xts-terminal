@@ -22,6 +22,8 @@
     cycle: 0,
     flags: {},
     dayOrNet: "NetWise",
+    orderBusy: false,
+    orderTicket: null,
     settings: {
       ma_type: "ema",
       ma_fast: 20,
@@ -247,12 +249,20 @@
         .filter((w) => w.symbol.toLowerCase().includes(q))
         .map(
           (item) =>
-            `<div class="watch-row ${state.selected && key(state.selected) === key(item) ? "selected" : ""}"><div class="watch-row-top"><button class="watch-symbol" data-chart="${esc(key(item))}">${esc(item.symbol)}</button><span class="watch-price ${sign(item.change)}">${fmt(item.price)}</span></div><div class="watch-row-bottom"><span>${item.segment === 51 ? "MCX" : item.segment === 2 ? "NFO" : "NSE"} <span>· ${esc(item.instrument)}</span></span><span style="display:flex;align-items:center">${spark(item)}<span class="${sign(item.change)}">${item.change == null ? "—" : `${item.change > 0 ? "+" : ""}${fmt(item.change)}%`}</span></span></div></div>`,
+            `<div class="watch-row ${state.selected && key(state.selected) === key(item) ? "selected" : ""}"><div class="watch-row-top"><button class="watch-symbol" data-chart="${esc(key(item))}">${esc(item.symbol)}</button><span class="watch-price ${sign(item.change)}">${fmt(item.price)}</span></div><div class="watch-row-bottom"><span>${item.segment === 51 ? "MCX" : item.segment === 2 ? "NFO" : "NSE"} <span>· ${esc(item.instrument)}</span></span><span style="display:flex;align-items:center">${spark(item)}<span class="${sign(item.change)}">${item.change == null ? "—" : `${item.change > 0 ? "+" : ""}${fmt(item.change)}%`}</span></span></div><div class="watch-order-actions"><button class="button" data-ticket="${esc(key(item))}" data-order-side="BUY">Buy</button><button class="button" data-ticket="${esc(key(item))}" data-order-side="SELL">Sell</button></div></div>`,
         )
         .join("") ||
       '<div class="empty"><strong>Your list starts here.</strong>Add an instrument from your broker’s contract master.</div>';
   }
   async function refreshWatch() {
+    try {
+      return await readWatchQuotes();
+    } catch (error) {
+      $("quote-stamp").textContent = "Quotes unavailable · " + error.message;
+      throw error;
+    }
+  }
+  async function readWatchQuotes() {
     if (demo) {
       $("quote-stamp").textContent = "Fixed synthetic snapshot";
       return;
@@ -954,10 +964,153 @@
     if (demo) return;
     const result = await api("status");
     state.flags = result.data;
+    if ($("workspace-mode"))
+      $("workspace-mode").textContent = state.flags.manual_orders_enabled
+        ? "Manual orders enabled"
+        : "Read-only workspace";
     $("header-source").textContent =
       state.flags.interactive_configured || state.flags.marketdata_configured
         ? "Local sessions configured"
         : "Configure local sessions";
+  }
+  function openTicket(reference, side = "BUY") {
+    if (state.orderBusy) {
+      notice("An order request is pending. Wait and check the order book.");
+      return;
+    }
+    if (!state.watch.length) {
+      openSearch();
+      notice("Add an instrument before opening an order ticket.");
+      return;
+    }
+    state.orderTicket = null;
+    $("order-form").hidden = false;
+    $("order-review").hidden = true;
+    $("order-result").textContent = "";
+    $("edit-order").disabled = false;
+    $("close-order").disabled = false;
+    $("order-book-link").hidden = true;
+    $("order-instrument").innerHTML = state.watch
+      .map(
+        (w) =>
+          `<option value="${esc(key(w))}">${esc(w.symbol)} · ${w.segment} / ${w.instrument}</option>`,
+      )
+      .join("");
+    $("order-instrument").value =
+      reference || key(state.selected || state.watch[0]);
+    $("order-side").value = side;
+    $("order-quantity").value = "1";
+    $("order-mode").textContent = demo
+      ? "Synthetic preview only. Demo never submits orders."
+      : state.flags.manual_orders_enabled
+        ? `Configured account ${state.flags.manual_order_account || "(private configuration)"}. Confirmation sends one broker request.`
+        : "Preview only. Restart locally with --enable-manual-orders to enable submission.";
+    $("confirm-order").disabled = demo || !state.flags.manual_orders_enabled;
+    updateTicketQuote(true);
+    $("order-dialog").showModal();
+  }
+  function updateTicketQuote(usePrice = false) {
+    const item = state.watch.find(
+      (w) => key(w) === $("order-instrument").value,
+    );
+    const valid = item && Number.isFinite(item.price) && item.price > 0;
+    $("order-quote").textContent = valid
+      ? `Displayed snapshot LTP ₹${fmt(item.price)} · ${$("quote-stamp").textContent}`
+      : "LTP unavailable. Refresh quotes or enter a verified limit price.";
+    if (usePrice) $("order-price").value = valid ? String(item.price) : "";
+  }
+  function bindOrderTicket() {
+    $("close-order").onclick = () => {
+      if (!state.orderBusy) $("order-dialog").close();
+    };
+    $("order-dialog").addEventListener("cancel", (e) => {
+      if (state.orderBusy) e.preventDefault();
+    });
+    $("order-instrument").onchange = () => updateTicketQuote(true);
+    $("order-use-ltp").onclick = () => updateTicketQuote(true);
+    $("edit-order").onclick = () => {
+      state.orderTicket = null;
+      $("order-form").hidden = false;
+      $("order-review").hidden = true;
+    };
+    $("order-book-link").onclick = () => {
+      $("order-dialog").close();
+      location.hash = "orders";
+      loadPage(true);
+    };
+    $("order-form").onsubmit = (e) => {
+      e.preventDefault();
+      if (state.orderBusy || state.orderTicket) return;
+      const item = state.watch.find(
+          (w) => key(w) === $("order-instrument").value,
+        ),
+        qty = Number($("order-quantity").value),
+        price = Number($("order-price").value);
+      if (
+        !validItem(item) ||
+        !Number.isInteger(qty) ||
+        qty < 1 ||
+        qty > 10000 ||
+        !Number.isFinite(price) ||
+        price <= 0 ||
+        qty * price > 1000000
+      ) {
+        $("order-result").textContent =
+          "Use a valid instrument, positive whole units and price; maximum 10,000 units / ₹10,00,000.";
+        return;
+      }
+      state.orderTicket = {
+        request_id: crypto.randomUUID(),
+        confirmed: true,
+        symbol: item.symbol,
+        exchange_segment: Number(item.segment),
+        instrument_id: Number(item.instrument),
+        side: $("order-side").value,
+        product: $("order-product").value,
+        quantity: qty,
+        limit_price: String(price),
+      };
+      const t = state.orderTicket;
+      $("order-summary").textContent =
+        `${state.flags.manual_order_account || "Configured account"}\n${t.side} ${t.quantity} units of ${t.symbol}\nSegment ${t.exchange_segment} · Instrument ${t.instrument_id}\n${t.product} · LIMIT DAY · ₹${fmt(price)} per unit\nLimit value ₹${fmt(qty * price)}\nNo automatic protective exit attached.\nConfirm only if these exact details are correct.`;
+      $("order-form").hidden = true;
+      $("order-review").hidden = false;
+    };
+    $("confirm-order").onclick = async () => {
+      if (
+        demo ||
+        !state.flags.manual_orders_enabled ||
+        !state.orderTicket ||
+        state.orderBusy
+      )
+        return;
+      state.orderBusy = true;
+      $("confirm-order").disabled = true;
+      $("edit-order").disabled = true;
+      $("close-order").disabled = true;
+      $("order-result").textContent = "Submitting once…";
+      try {
+        const result = await api("manual-order", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-XTS-Manual-Order": "confirmed",
+          },
+          body: JSON.stringify(state.orderTicket),
+        });
+        $("order-result").textContent =
+          `Acknowledged: ${result.data.order_id}. Check order book for rejection, pending status or fills.`;
+        delete state.cache.orders;
+      } catch (error) {
+        $("order-result").textContent =
+          error.message +
+          " Check the broker order book before any new submission.";
+      } finally {
+        state.orderBusy = false;
+        $("close-order").disabled = false;
+        $("order-book-link").hidden = false;
+      }
+    };
   }
   async function init() {
     if (!["demo", "local"].includes(window.XTS_MODE)) {
@@ -987,6 +1140,20 @@
       } catch (error) {
         notice(error.message);
       }
+    }
+    const orderButton = document.createElement("button");
+    orderButton.id = "new-order";
+    orderButton.className = "button primary";
+    orderButton.textContent = "Order ticket";
+    orderButton.onclick = () => openTicket();
+    $("refresh").before(orderButton);
+    if (!demo && state.flags.manual_orders_enabled) {
+      const footer = document.querySelector(
+        ".workspace-footer span:last-child",
+      );
+      if (footer)
+        footer.textContent =
+          "Manual LIMIT orders enabled · Review before confirming";
     }
     const auto = document.createElement("button");
     auto.className = "button subtle";
@@ -1028,6 +1195,7 @@
     $("refresh").onclick = async () => {
       try {
         await refreshStatus();
+        await refreshWatch();
         await loadPage(true);
       } catch (error) {
         notice(error.message);
@@ -1035,9 +1203,13 @@
     };
     document.addEventListener("click", (event) => {
       const target = event.target.closest(
-        "[data-chart],[data-item],[data-filter],[data-sort],[data-add],[data-remove],[data-open-chart],[data-interval]",
+        "[data-chart],[data-item],[data-filter],[data-sort],[data-add],[data-remove],[data-open-chart],[data-interval],[data-ticket]",
       );
       if (!target) return;
+      if (target.dataset.ticket) {
+        openTicket(target.dataset.ticket, target.dataset.orderSide);
+        return;
+      }
       if (target.dataset.chart) {
         const item = state.watch.find((w) => key(w) === target.dataset.chart);
         if (item) choose(item);
@@ -1100,6 +1272,12 @@
     window.addEventListener("hashchange", navigate);
     window.addEventListener("pagehide", stopAuto);
     renderWatch();
+    bindOrderTicket();
+    try {
+      await refreshWatch();
+    } catch (error) {
+      notice(error.message);
+    }
     await navigate();
   }
   // Expose only pure helpers for consistency and CSV tests, never configuration or sessions.

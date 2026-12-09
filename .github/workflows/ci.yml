@@ -39,6 +39,7 @@ jobs:
         run: |
           python3 -m http.server 8792 --bind 127.0.0.1 --directory src/xts_terminal/web &
           npm run test:browser
+          npm run test:browser:local
   audit:
     runs-on: ubuntu-latest
     steps:

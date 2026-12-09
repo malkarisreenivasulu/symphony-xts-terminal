@@ -9,9 +9,11 @@ from starlette.applications import Starlette
 from starlette.responses import FileResponse, JSONResponse, Response
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
+from symphony_xts_mcp.config import ConfigError
 from symphony_xts_mcp.models import SECONDS, Instrument, TrendRequest
 from symphony_xts_mcp.service import Service
 
+from .manual_orders import ManualOrders, ManualTicket
 from .normalize import account_view
 from .service import TerminalService
 
@@ -43,8 +45,9 @@ def json_response(value, status_code=200, headers=None):
     return JSONResponse(value, status_code=status_code, headers=response_headers)
 
 
-def create_app(service: Service | None = None):
+def create_app(service: Service | None = None, *, manual_orders=False):
     service = service or TerminalService()
+    order_service = ManualOrders(service.loader, service.transport) if manual_orders else None
 
     def page(request):
         return FileResponse(ASSETS / "index.html")
@@ -53,7 +56,17 @@ def create_app(service: Service | None = None):
         return Response('window.XTS_MODE="local";', media_type="text/javascript", headers={"Cache-Control": "no-store"})
 
     def status(request):
-        return json_response(service.status(), headers={"Cache-Control": "no-store"})
+        result = service.status()
+        if result.get("ok"):
+            result["data"]["manual_orders_enabled"] = bool(manual_orders)
+            result["data"]["read_only"] = not manual_orders
+            if manual_orders:
+                try:
+                    cid = service.loader().client_id
+                    result["data"]["manual_order_account"] = "•••" + cid[-3:] if len(cid) > 3 else "Configured account"
+                except ConfigError:
+                    result["data"]["manual_order_account"] = "Check configuration"
+        return json_response(result, headers={"Cache-Control": "no-store"})
 
     def read_account(section, day_or_net="NetWise"):
         result = service.account(SECTIONS[section], day_or_net)
@@ -138,8 +151,37 @@ def create_app(service: Service | None = None):
                 status_code=422,
             )
 
+    async def manual_order(request):
+        if (
+            request.headers.get("content-type", "").split(";")[0] != "application/json"
+            or request.headers.get("x-xts-manual-order") != "confirmed"
+        ):
+            return json_response(
+                {"ok": False, "error": "INVALID_CONFIRMATION", "message": "Review and confirm the manual ticket."},
+                status_code=422,
+            )
+        try:
+            body = await request.body()
+            if len(body) > 8192:
+                raise ValueError
+            ticket = ManualTicket.model_validate_json(body)
+        except ValueError:
+            return json_response(
+                {
+                    "ok": False,
+                    "error": "INVALID_ORDER",
+                    "message": "Use a confirmed LIMIT DAY ticket with positive units/price and supported product/segment.",
+                },
+                status_code=422,
+            )
+        from starlette.concurrency import run_in_threadpool
+
+        result = await run_in_threadpool(order_service.place, ticket)
+        return json_response(result, status_code=200 if result["ok"] else 409)
+
     return Starlette(
-        routes=[
+        routes=([Route("/api/manual-order", manual_order, methods=["POST"])] if manual_orders else [])
+        + [
             Route("/", page),
             Route("/runtime.js", runtime),
             Route("/api/status", status),

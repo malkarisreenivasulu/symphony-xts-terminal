@@ -2,7 +2,8 @@
 
 ### Your API account, finally in view.
 
-An independent, **read-only browser terminal for Symphony XTS and Jainam XTS API users**.
+An independent browser terminal for Symphony XTS and Jainam XTS API users.
+**Read-only by default, with optional user-confirmed manual LIMIT orders.**
 Marketwatch, order book, trade book, positions, holdings, funds, profile and trend charts—in one local workspace.
 
 **[Explore the interactive demo](https://malkarisreenivasulu.github.io/symphony-xts-terminal/)** ·
@@ -29,8 +30,18 @@ terminal navigation patterns; its implementation and branding are original.
 | Profile | Inspect sanitized account details with common identifiers/contact fields redacted |
 | Charts | Completed-candle ADX/DMI, RSI, Supertrend, EMA/SMA, candle VWAP and drawing tools |
 
-There are no buy, sell, cancel, modify, square-off, position-conversion or fund-transfer
-controls. This is a visual companion to your API account, not an execution platform.
+Default local mode is read-only. To explicitly enable manual LIMIT DAY entries:
+
+```sh
+python -m xts_terminal run --history-clock ist-wall --enable-manual-orders
+```
+
+Use Buy/Sell beside a watched symbol or **Order ticket**, enter units/price/product,
+then **Review → Confirm live order**. MIS, CNC and NRML are supported. No order is
+sent by startup, search, chart actions, preview or auto refresh. The public demo
+only previews tickets. Cancel, modify, square-off, position conversion and fund
+transfers are not exposed. No automatic stop-loss/trailing exits are attached to
+these web tickets. See [manual order details](docs/USER_GUIDE.md#manual-limit-orders).
 
 ## Demo versus your account
 

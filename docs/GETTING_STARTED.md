@@ -86,7 +86,10 @@ navigation scrolls horizontally and Marketwatch has its own full-page view.
 
 Enable auto refresh explicitly if wanted; otherwise data refreshes on navigation
 or Refresh. Read the received-at timestamp, warnings and missing-data indicators.
-No buy/sell/cancel/transfer controls exist.
+Default local mode permits ticket previews only. To enable user-confirmed LIMIT
+DAY orders, explicitly add `--enable-manual-orders` to the run command. See
+[manual tickets](USER_GUIDE.md#manual-limit-orders). No cancel/modify/transfer
+controls or automatic protective exits are provided.
 
 The public GitHub Pages demo is separate and always synthetic. It cannot connect
 your account. Use the local app for real data and never expose it directly online.

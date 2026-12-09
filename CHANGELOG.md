@@ -2,6 +2,15 @@
 
 ## Unreleased — 2026-12-09
 
+Fetch saved-watchlist LTP on startup and from the main Refresh control; show quote
+errors beside quote receipt status. Add manual ticket previews and opt-in
+`--enable-manual-orders` for separately confirmed LIMIT DAY submissions. Default
+local mode and public demo cannot submit. The isolated adapter validates tickets,
+bounds per-ticket quantity/value, prevents duplicate UUID submissions in-process,
+and never automatically retries a write. No protective exit is implied. All
+submission tests use synthetic fixtures, not live orders.
+
+
 Fix the local search → add → quote → chart flow. Normalize broker segment names,
 instrument-ID casing and numeric strings, rank exact equity matches before
 truncating search results, and fetch quotes immediately after adding a symbol.
