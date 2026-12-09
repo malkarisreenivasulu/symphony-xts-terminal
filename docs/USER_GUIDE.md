@@ -20,8 +20,8 @@ Only names/IDs are saved locally, not quotes, account responses or tokens.
 Order status filters distinguish filled, open and cancelled records. Search by
 instrument, click column headings to sort, and Export CSV for the current filtered
 rows. Exports are private data on your computer; share only after reviewing them.
-Existing orders and fills remain read-only tables. Optional manual tickets are
-separate; see below.
+Order and fill data remain broker snapshots. With manual mode enabled, eligible
+open orders also offer Modify; see below.
 
 ## Positions, holdings, funds and profile
 
@@ -81,8 +81,8 @@ Duplicate UUIDs are blocked/cached while the backend process runs. An uncertain
 result disables repeat confirmation in that dialog, but broker receipt may have
 occurred. Check the broker order book before opening a new ticket or reloading.
 Do not treat a server/browser restart as proof that an order was not sent. There
-is no persistent submission journal or autonomous recovery. Existing order tables
-do not offer cancellation/modification; use the broker terminal for those actions.
+is no persistent submission journal or autonomous recovery. No cancellation controls are provided; use the broker terminal for cancellation.
+Eligible normal LIMIT DAY orders have the modification flow below.
 
 ## LTP refresh
 
@@ -91,3 +91,36 @@ also fetch quotes. Optional auto refresh polls around every five seconds. A quot
 failure remains visible in the quote timestamp/status rather than showing zero or
 silently presenting an empty price as current. This is REST snapshot data, not
 Socket.IO streaming. Historical snapshots can remain visible after a failed read.
+
+## Modify an open order
+
+With `--enable-manual-orders`, the Order book adds **Modify** beside eligible
+New/Open/Replaced/PartiallyFilled normal LIMIT DAY orders. Rejected, filled,
+cancelled, expired, stop, market, special-category and unmapped orders cannot be
+modified here. Change the **total** quantity (including already filled units) and
+limit price, review the old → new values, then confirm. Total quantity must be
+above filled units and cover disclosed units. Existing side, instrument, product,
+validity and disclosed quantity stay fixed. The server rechecks the snapshot;
+stale/closed orders require refresh and new review. Modification acknowledgement
+is not a fill or final exchange acceptance. Normal ticket quantity/value caps apply.
+
+## Exit all net positions
+
+The Positions page adds **Exit all positions**. It reads current **NetWise**
+positions across products regardless of the table filter or DayWise selection,
+shows the exact signed quantities, and requires **Confirm exit of N positions**.
+Zero positions show a flat/no-action message. This operates on net trading
+positions, not a sale of every demat holding.
+
+Up to 50 reviewed positions, each 1–10,000 units, are supported. Any unsupported or
+ambiguous position blocks the preview instead of being skipped. Pending/working
+orders for reviewed instruments block exit; resolve them in the broker terminal.
+The app does not automatically cancel orders. Native square-off uses Netwise /
+ExactQty with the reviewed product and absolute units; execution prices and fills
+are controlled by the broker. Before each request the account snapshot is checked
+again. A changed position or unconfirmed request stops the batch. Earlier
+requests may already be active; later positions may remain open. No automatic
+retry/resume is sent. Avoid other trading during the batch, and verify both the
+order book and Net positions afterward. Acknowledged requests are not a promise
+that the account is flat. A batch can continue after the browser closes; inspect
+the broker before opening a new review after any interruption.

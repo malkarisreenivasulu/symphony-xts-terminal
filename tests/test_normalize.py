@@ -78,3 +78,13 @@ def test_invalid_numbers_stay_unknown():
         assert number(value) is None
     assert number("0") == 0
     assert math.isfinite(number("-4"))
+
+
+def test_large_order_ids_remain_strings_and_modify_fields_preserved():
+    oid = 12345678901234567890
+    row = normalized_rows(
+        [{"AppOrderID": oid, "TimeInForce": "DAY", "OrderCategoryType": "NORMAL", "OrderDisclosedQuantity": 0}],
+        "orders",
+    )["rows"][0]
+    assert row["order_id"] == "12345678901234567890"
+    assert row["validity"] == "DAY" and row["category"] == "NORMAL" and row["disclosed"] == 0

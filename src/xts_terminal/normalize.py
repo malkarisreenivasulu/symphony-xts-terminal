@@ -82,7 +82,12 @@ def normalized_rows(data, section):
                 status=pick(row, "OrderStatus", "Status"),
                 type=pick(row, "OrderType"),
                 time=pick(row, "OrderGeneratedDateTime", "ExchangeTransactTime", "LastUpdateDateTime", "TradeTime"),
-                order_id=pick(row, "AppOrderID", "OrderID"),
+                order_id=str(pick(row, "AppOrderID", "OrderID"))
+                if pick(row, "AppOrderID", "OrderID") is not None
+                else None,
+                validity=pick(row, "TimeInForce"),
+                category=pick(row, "OrderCategoryType"),
+                disclosed=number(pick(row, "OrderDisclosedQuantity")),
                 trade_id=pick(row, "ExecutionID", "TradeID"),
                 quantity=number(pick(row, "Quantity", "OrderQuantity", "LastTradedQuantity", "HoldingQuantity")),
                 filled=number(pick(row, "CumulativeQuantity", "TradedQuantity")),

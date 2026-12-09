@@ -252,5 +252,49 @@
         View order book
       </button>
     </dialog>
+    <dialog id="action-dialog">
+      <div class="dialog-heading">
+        <div>
+          <span class="eyebrow">MANUAL BROKER ACTION</span>
+          <h2 id="action-title">Review action</h2>
+        </div>
+        <button id="close-action" class="icon-button" aria-label="Close action">
+          ×
+        </button>
+      </div>
+      <p id="action-context" class="muted"></p>
+      <form id="modify-form" hidden>
+        <label
+          >Total quantity · includes filled units<input
+            id="modify-quantity"
+            type="number"
+            min="1"
+            max="10000"
+            step="1"
+            required
+        /></label>
+        <label
+          >New limit price ₹<input
+            id="modify-price"
+            type="number"
+            min="0.000001"
+            step="any"
+            required
+        /></label>
+        <button class="button primary" type="submit">
+          Review modification
+        </button>
+      </form>
+      <div id="action-review" hidden>
+        <p id="action-summary"></p>
+        <button id="confirm-action" class="button primary">
+          Confirm action
+        </button>
+      </div>
+      <p id="action-result" role="status" aria-live="polite"></p>
+      <button id="action-refresh" class="button" hidden>
+        Refresh orders and positions
+      </button>
+    </dialog>
   </body>
 </html>

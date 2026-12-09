@@ -51,3 +51,17 @@ A separate local live read verified POWERGRID LTP and a manual-ticket preview.
 The live submission URL was blocked in that browser check, and Confirm was never
 clicked. Live order acceptance/fills, tick/lot eligibility and margin checks are
 not certified by these tests. No development validation submitted a live order.
+
+## Open-order modification and Exit all — 9 December 2026
+
+115 Python tests pass. Added fake-broker coverage includes exact large order IDs,
+immutable order identity/product, partial-fill quantity bounds, stale/closed/stop
+orders, changed Net positions, long/short native ExactQty mapping, pending-order
+blocks, flat/unsupported snapshots, partial batches and duplicate suppression.
+Local-mode browser tests cover review-before-confirm, modifications, exit-all,
+empty positions and duplicate clicks. Every mutation in automation is intercepted
+by synthetic fixtures or a fake transport. No development test modifies a live
+order or exits a live position. Broker-native acceptance/fills remain unverified.
+
+The square-off payload follows the upstream SDK's fixed PUT route and field names:
+https://github.com/symphonyfintech/xts-pythonclient-api-sdk/blob/main/Connect.py .

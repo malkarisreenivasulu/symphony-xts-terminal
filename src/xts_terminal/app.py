@@ -1,4 +1,4 @@
-"""Loopback-only terminal host. Broker requests use fixed read-only core operations."""
+"""Loopback terminal: fixed reads and explicitly enabled, confirmed manual actions."""
 
 import json
 from datetime import datetime, timedelta, timezone
@@ -15,6 +15,7 @@ from symphony_xts_mcp.service import Service
 
 from .manual_orders import ManualOrders, ManualTicket
 from .normalize import account_view
+from .order_actions import ExitTicket, ModifyTicket, OrderActions
 from .service import TerminalService
 
 ASSETS = Path(__file__).with_name("web")
@@ -48,6 +49,7 @@ def json_response(value, status_code=200, headers=None):
 def create_app(service: Service | None = None, *, manual_orders=False):
     service = service or TerminalService()
     order_service = ManualOrders(service.loader, service.transport) if manual_orders else None
+    actions = OrderActions(service.loader, service.transport) if manual_orders else None
 
     def page(request):
         return FileResponse(ASSETS / "index.html")
@@ -179,8 +181,48 @@ def create_app(service: Service | None = None, *, manual_orders=False):
         result = await run_in_threadpool(order_service.place, ticket)
         return json_response(result, status_code=200 if result["ok"] else 409)
 
+    async def modify_or_exit(request):
+        from starlette.concurrency import run_in_threadpool
+
+        if request.method == "GET":
+            result = await run_in_threadpool(actions.preview_exits)
+            return json_response(result, status_code=200 if result["ok"] else 409)
+        if (
+            request.headers.get("content-type", "").split(";")[0] != "application/json"
+            or request.headers.get("x-xts-manual-order") != "confirmed"
+        ):
+            return json_response(
+                {"ok": False, "error": "INVALID_CONFIRMATION", "message": "Review and confirm this action."},
+                status_code=422,
+            )
+        try:
+            body = await request.body()
+            if len(body) > 32768:
+                raise ValueError
+            modify = request.url.path.endswith("/modify")
+            ticket = (ModifyTicket if modify else ExitTicket).model_validate_json(body)
+        except ValueError:
+            return json_response(
+                {
+                    "ok": False,
+                    "error": "INVALID_ACTION",
+                    "message": "Invalid or unconfirmed action. Refresh and review exact order/position details.",
+                },
+                status_code=422,
+            )
+        result = await run_in_threadpool(actions.modify if modify else actions.exit_all, ticket)
+        return json_response(result, status_code=200 if result["ok"] else 409)
+
     return Starlette(
-        routes=([Route("/api/manual-order", manual_order, methods=["POST"])] if manual_orders else [])
+        routes=(
+            [
+                Route("/api/manual-order", manual_order, methods=["POST"]),
+                Route("/api/manual-order/modify", modify_or_exit, methods=["POST"]),
+                Route("/api/manual-order/exit-all", modify_or_exit, methods=["GET", "POST"]),
+            ]
+            if manual_orders
+            else []
+        )
         + [
             Route("/", page),
             Route("/runtime.js", runtime),

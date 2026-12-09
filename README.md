@@ -39,7 +39,9 @@ python -m xts_terminal run --history-clock ist-wall --enable-manual-orders
 Use Buy/Sell beside a watched symbol or **Order ticket**, enter units/price/product,
 then **Review → Confirm live order**. MIS, CNC and NRML are supported. No order is
 sent by startup, search, chart actions, preview or auto refresh. The public demo
-only previews tickets. Cancel, modify, square-off, position conversion and fund
+only previews tickets. Eligible open normal LIMIT DAY orders have a **Modify** action for price/total
+quantity. Positions provides **Exit all positions** with a reviewed NetWise
+snapshot and separate confirmation. Cancellation, position conversion and fund
 transfers are not exposed. No automatic stop-loss/trailing exits are attached to
 these web tickets. See [manual order details](docs/USER_GUIDE.md#manual-limit-orders).
 

@@ -24,6 +24,8 @@
     dayOrNet: "NetWise",
     orderBusy: false,
     orderTicket: null,
+    actionTicket: null,
+    actionKind: null,
     settings: {
       ma_type: "ema",
       ma_fast: 20,
@@ -197,9 +199,10 @@
         : "No account snapshot";
   }
   async function api(path, options = {}) {
+    const { timeoutMs = 25000, ...fetchOptions } = options;
     const response = await fetch(`./api/${path}`, {
-      ...options,
-      signal: AbortSignal.timeout(25000),
+      ...fetchOptions,
+      signal: AbortSignal.timeout(timeoutMs),
     });
     let result;
     try {
@@ -212,6 +215,7 @@
     if (!response.ok || !result.ok) {
       const error = new Error(result.message || "Unable to read broker data.");
       error.code = result.error;
+      error.data = result.data;
       if (error.code === "RATE_LIMITED") stopAuto();
       throw error;
     }
@@ -419,8 +423,46 @@
       ["segment", "Segment"],
     ],
   };
+  function modifiable(row) {
+    const status = String(row.status || "")
+      .toLowerCase()
+      .replace(/[ _-]/g, "");
+    return (
+      row.order_id &&
+      /^[0-9]{1,32}$/.test(String(row.order_id)) &&
+      ["new", "open", "replaced", "partiallyfilled"].includes(status) &&
+      String(row.type).toUpperCase() === "LIMIT" &&
+      String(row.validity).toUpperCase() === "DAY" &&
+      String(row.category).toUpperCase() === "NORMAL" &&
+      ["MIS", "CNC", "NRML"].includes(String(row.product).toUpperCase()) &&
+      Number.isInteger(row.quantity) &&
+      Number.isInteger(row.filled) &&
+      row.quantity > row.filled &&
+      Number.isInteger(row.disclosed) &&
+      row.disclosed >= 0 &&
+      row.price > 0
+    );
+  }
+  function orderSnapshot(row) {
+    return {
+      order_id: String(row.order_id),
+      symbol: row.symbol,
+      segment: Number(row.segment),
+      instrument: Number(row.instrument),
+      product: String(row.product).toUpperCase(),
+      side: String(row.side).toUpperCase(),
+      quantity: row.quantity,
+      filled: row.filled,
+      price: String(row.price),
+      disclosed: row.disclosed,
+    };
+  }
   function rowCell(row, keyName) {
     const value = row[keyName];
+    if (keyName === "modify")
+      return modifiable(row)
+        ? `<button class="button" data-modify="${esc(String(row.order_id))}">Modify</button>`
+        : `<span class="muted">Unavailable</span>`;
     if (keyName === "symbol")
       return `${row.segment && row.instrument ? `<button class="symbol-link" data-item='${esc(JSON.stringify({ symbol: row.symbol, segment: Number(row.segment), instrument: Number(row.instrument) }))}'>${esc(value || "Unknown")}</button>` : `<strong>${esc(value || "Unknown")}</strong>`}<span class="exchange-note">${esc(row.product || { 1: "NSE", 2: "NFO", 11: "BSE", 51: "MCX" }[row.segment] || "")}</span>`;
     if (["side", "status", "product"].includes(keyName))
@@ -445,8 +487,14 @@
     return esc(value ?? "—");
   }
   function tableHTML(section, rows, compact = false) {
-    const cols = columns[section];
-    return `<div class="table-wrap"><table><thead><tr>${cols.map(([k, title]) => `<th>${compact ? esc(title) : `<button class="sort-button" data-sort="${k}" aria-label="Sort by ${esc(title)}">${esc(title)}</button>`}</th>`).join("")}</tr></thead><tbody>${rows.length ? rows.map((row) => `<tr>${cols.map(([k]) => `<td>${rowCell(row, k)}</td>`).join("")}</tr>`).join("") : `<tr><td colspan="${cols.length}">${empty("Nothing to display", state.query || state.filter !== "all" ? "No records match these filters." : "No mapped records available for this snapshot.")}</td></tr>`}</tbody></table></div>`;
+    const cols =
+      section === "orders" &&
+      !compact &&
+      state.flags.manual_orders_enabled &&
+      !demo
+        ? [...columns[section], ["modify", "Actions"]]
+        : columns[section];
+    return `<div class="table-wrap"><table><thead><tr>${cols.map(([k, title]) => `<th>${compact || k === "modify" ? esc(title) : `<button class="sort-button" data-sort="${k}" aria-label="Sort by ${esc(title)}">${esc(title)}</button>`}</th>`).join("")}</tr></thead><tbody>${rows.length ? rows.map((row) => `<tr>${cols.map(([k]) => `<td>${rowCell(row, k)}</td>`).join("")}</tr>`).join("") : `<tr><td colspan="${cols.length}">${empty("Nothing to display", state.query || state.filter !== "all" ? "No records match these filters." : "No mapped records available for this snapshot.")}</td></tr>`}</tbody></table></div>`;
   }
   function visibleRows() {
     let rows =
@@ -463,9 +511,14 @@
         state.filter === "filled"
           ? String(row.status).toLowerCase() === "filled"
           : state.filter === "open"
-            ? !["filled", "cancelled", "canceled", "rejected"].includes(
-                String(row.status).toLowerCase(),
-              )
+            ? ![
+                "filled",
+                "complete",
+                "cancelled",
+                "canceled",
+                "rejected",
+                "expired",
+              ].includes(String(row.status).toLowerCase())
             : String(row.status).toLowerCase() === "cancelled",
       );
     }
@@ -517,7 +570,7 @@
       stats = `<div class="kpi-grid">${kpi("Mapped positions", view.supported ? String(rows.length) : "—", "Broker snapshot")}${kpi("Reported MTM", money(pnl), "Not recalculated from guessed multipliers", sign(pnl))}${kpi("Product types", String(new Set(rows.map((r) => r.product).filter(Boolean)).size), "As returned by the broker")}${kpi("Reported realized P&L", money(total(rows, "realized")), "Charges may be excluded")}</div>`;
     if (section === "holdings")
       stats = `<div class="kpi-grid">${kpi("Mapped holdings", view.supported ? String(rows.length) : "—", "RMS holdings mapped by instrument")}${kpi("Mapped market value", money(holdingValue(rows)), "Requires all quantities and broker LTPs")}${kpi("Quote coverage", `${rows.filter((r) => r.ltp != null).length} / ${rows.length}`, "Missing prices remain unknown")}${kpi("Execution boundary", "Read-only", "No buy, sell or transfer actions")}</div>`;
-    return `${stats}<div class="panel"><div class="panel-heading"><h2>${esc(info[section][1])} <span class="muted">(${view.supported ? rows.length : "unmapped"})</span></h2>${section === "positions" ? '<select id="day-net" aria-label="Positions view"><option value="NetWise">Net positions</option><option value="DayWise">Day positions</option></select>' : '<span class="muted">Broker-reported snapshot</span>'}</div><div class="table-controls"><div class="segmented">${section === "orders" ? ["all", "filled", "open", "cancelled"].map((k) => `<button data-filter="${k}" class="${state.filter === k ? "active" : ""}">${k[0].toUpperCase() + k.slice(1)}</button>`).join("") : '<span style="padding:7px 10px;font-size:12px;color:#9da3b4">Read-only records</span>'}</div><div class="table-tools"><input id="table-query" placeholder="Search instrument…" aria-label="Search records"><button class="button" id="export-csv">Export CSV</button></div></div><div id="table-region">${tableHTML(section, rows)}</div><div class="table-footer"><span id="rows-count">${rows.length} visible records</span><span>${demo ? "Synthetic example" : "Snapshot values · Missing fields shown as —"}</span></div>${warningBlock(view.warnings)}</div>${rawDetails(result)}`;
+    return `${stats}<div class="panel"><div class="panel-heading"><h2>${esc(info[section][1])} <span class="muted">(${view.supported ? rows.length : "unmapped"})</span></h2>${section === "positions" ? '<div style="display:flex;gap:10px"><select id="day-net" aria-label="Positions view"><option value="NetWise">Net positions</option><option value="DayWise">Day positions</option></select><button class="button primary" id="exit-all-positions">Exit all positions</button></div>' : '<span class="muted">Broker-reported snapshot</span>'}</div><div class="table-controls"><div class="segmented">${section === "orders" ? ["all", "filled", "open", "cancelled"].map((k) => `<button data-filter="${k}" class="${state.filter === k ? "active" : ""}">${k[0].toUpperCase() + k.slice(1)}</button>`).join("") : '<span style="padding:7px 10px;font-size:12px;color:#9da3b4">Read-only records</span>'}</div><div class="table-tools"><input id="table-query" placeholder="Search instrument…" aria-label="Search records"><button class="button" id="export-csv">Export CSV</button></div></div><div id="table-region">${tableHTML(section, rows)}</div><div class="table-footer"><span id="rows-count">${rows.length} visible records</span><span>${demo ? "Synthetic example" : "Snapshot values · Missing fields shown as —"}</span></div>${warningBlock(view.warnings)}</div>${rawDetails(result)}`;
   }
   function watchPage() {
     return `<div class="panel"><div class="panel-heading"><div><h2>My watchlist</h2><p>Select an instrument to open its chart</p></div><button class="button primary" id="add-from-page">Add instrument</button></div><div id="table-region">${tableHTML("watchlist", state.watch)}</div><div class="table-footer"><span id="rows-count">${state.watch.length} watched instruments</span><span>${demo ? "Synthetic quotes" : "Snapshots · Receipt time does not prove freshness"}</span></div></div><div class="panel" style="padding:19px;margin-top:18px"><h2>Manage your list</h2><p class="muted">Only instrument names and IDs are saved in this browser. Account responses and credentials are not stored here.</p>${state.watch.map((w) => `<button class="button" data-remove="${esc(key(w))}" style="margin:4px">Remove ${esc(w.symbol)}</button>`).join("")}</div>`;
@@ -808,6 +861,11 @@
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
   function bindContent() {
+    if ($("exit-all-positions")) {
+      $("exit-all-positions").disabled =
+        demo || !state.flags.manual_orders_enabled;
+      $("exit-all-positions").onclick = openExitAll;
+    }
     if ($("table-query"))
       $("table-query").oninput = (event) => {
         state.query = event.target.value;
@@ -1112,6 +1170,171 @@
       }
     };
   }
+  function resetAction(title) {
+    state.actionTicket = null;
+    $("action-title").textContent = title;
+    $("action-context").textContent =
+      `Configured account ${state.flags.manual_order_account || "(private configuration)"}`;
+    $("modify-form").hidden = true;
+    $("action-review").hidden = true;
+    $("action-result").textContent = "";
+    $("action-refresh").hidden = true;
+    $("confirm-action").disabled = false;
+    $("close-action").disabled = false;
+  }
+  async function openModify(orderId) {
+    if (state.orderBusy || demo || !state.flags.manual_orders_enabled) return;
+    state.orderBusy = true;
+    try {
+      const result = await api("account/orders");
+      state.cache.orders = result;
+      const row = rowsOf("orders").find(
+        (r) => String(r.order_id) === String(orderId),
+      );
+      if (!row || !modifiable(row))
+        throw new Error(
+          "Order is no longer an eligible open normal LIMIT DAY order. Refresh the order book.",
+        );
+      resetAction("Modify open order");
+      state.actionKind = "modify";
+      state.modifyExpected = orderSnapshot(row);
+      $("action-context").textContent +=
+        ` · ${row.symbol} · ${row.side} ${row.product} · Order ${row.order_id} · Filled ${row.filled}`;
+      $("modify-quantity").value = String(row.quantity);
+      $("modify-price").value = String(row.price);
+      $("modify-form").hidden = false;
+      $("action-dialog").showModal();
+    } catch (error) {
+      notice(error.message);
+    } finally {
+      state.orderBusy = false;
+    }
+  }
+  async function openExitAll() {
+    if (state.orderBusy || demo || !state.flags.manual_orders_enabled) return;
+    state.orderBusy = true;
+    try {
+      const result = await api("manual-order/exit-all");
+      resetAction("Exit all net positions");
+      state.actionKind = "exit-all";
+      const positions = result.data.positions;
+      if (!positions.length) {
+        $("action-result").textContent = "No open net positions to exit.";
+      } else {
+        state.actionTicket = {
+          request_id: crypto.randomUUID(),
+          confirmed: true,
+          positions,
+        };
+        $("action-summary").textContent =
+          positions
+            .map(
+              (p) =>
+                `${p.symbol} · ${p.product} · ${p.segment}/${p.instrument} · Net ${p.quantity} units → exit ${Math.abs(p.quantity)} units`,
+            )
+            .join("\n") +
+          "\n\nAll reviewed Net positions, regardless of the current page filter. Broker-native square-off; prices/fills are not guaranteed. Pending orders are not automatically cancelled. The batch stops on uncertainty; earlier requests may already be active. Avoid other trading while exiting.";
+        $("confirm-action").textContent =
+          `Confirm exit of ${positions.length} positions`;
+        $("action-review").hidden = false;
+      }
+      $("action-dialog").showModal();
+    } catch (error) {
+      notice(error.message);
+    } finally {
+      state.orderBusy = false;
+    }
+  }
+  function bindActions() {
+    $("close-action").onclick = () => {
+      if (!state.orderBusy) $("action-dialog").close();
+    };
+    $("action-dialog").addEventListener("cancel", (e) => {
+      if (state.orderBusy) e.preventDefault();
+    });
+    $("modify-form").onsubmit = (e) => {
+      e.preventDefault();
+      if (state.orderBusy) return;
+      const quantity = Number($("modify-quantity").value),
+        price = Number($("modify-price").value),
+        old = state.modifyExpected;
+      if (
+        !Number.isInteger(quantity) ||
+        quantity <= old.filled ||
+        quantity < old.disclosed ||
+        quantity > 10000 ||
+        !Number.isFinite(price) ||
+        price <= 0 ||
+        quantity * price > 1000000
+      ) {
+        $("action-result").textContent =
+          "Use a valid total quantity above filled units, covering disclosed units, and a positive price within ticket limits.";
+        return;
+      }
+      state.actionTicket = {
+        request_id: crypto.randomUUID(),
+        confirmed: true,
+        expected: old,
+        quantity,
+        limit_price: String(price),
+      };
+      $("action-summary").textContent =
+        `${old.symbol} · ${old.side} ${old.product} · LIMIT DAY\nOrder ${old.order_id}\nTotal units: ${old.quantity} → ${quantity} (filled ${old.filled})\nLimit price: ₹${old.price} → ₹${price}\nSide, instrument, product and validity remain as reviewed. A fresh broker check must match this snapshot before modification.`;
+      $("modify-form").hidden = true;
+      $("action-review").hidden = false;
+      $("confirm-action").textContent = "Confirm modification";
+    };
+    $("confirm-action").onclick = async () => {
+      if (
+        state.orderBusy ||
+        !state.actionTicket ||
+        demo ||
+        !state.flags.manual_orders_enabled
+      )
+        return;
+      state.orderBusy = true;
+      $("confirm-action").disabled = true;
+      $("close-action").disabled = true;
+      $("action-result").textContent =
+        "Request in progress… Do not close this page.";
+      try {
+        const result = await api(`manual-order/${state.actionKind}`, {
+          method: "POST",
+          timeoutMs: state.actionKind === "exit-all" ? 900000 : 30000,
+          headers: {
+            "Content-Type": "application/json",
+            "X-XTS-Manual-Order": "confirmed",
+          },
+          body: JSON.stringify(state.actionTicket),
+        });
+        $("action-result").textContent = result.message;
+        if (result.data?.results)
+          $("action-result").textContent +=
+            "\n" +
+            result.data.results
+              .map((r) => `${r.symbol}: ${r.status}`)
+              .join("\n");
+      } catch (error) {
+        $("action-result").textContent = error.message;
+        if (error.data?.results)
+          $("action-result").textContent +=
+            "\n" +
+            error.data.results
+              .map((r) => `${r.symbol}: ${r.status}`)
+              .join("\n");
+      } finally {
+        state.orderBusy = false;
+        $("close-action").disabled = false;
+        $("action-refresh").hidden = false;
+        delete state.cache.orders;
+        delete state.cache.positions;
+      }
+    };
+    $("action-refresh").onclick = () => {
+      $("action-dialog").close();
+      loadPage(true);
+    };
+  }
   async function init() {
     if (!["demo", "local"].includes(window.XTS_MODE)) {
       $("mode-banner").textContent =
@@ -1153,7 +1376,7 @@
       );
       if (footer)
         footer.textContent =
-          "Manual LIMIT orders enabled · Review before confirming";
+          "Manual entry, modify and exit controls enabled · Review before confirming";
     }
     const auto = document.createElement("button");
     auto.className = "button subtle";
@@ -1203,9 +1426,13 @@
     };
     document.addEventListener("click", (event) => {
       const target = event.target.closest(
-        "[data-chart],[data-item],[data-filter],[data-sort],[data-add],[data-remove],[data-open-chart],[data-interval],[data-ticket]",
+        "[data-chart],[data-item],[data-filter],[data-sort],[data-add],[data-remove],[data-open-chart],[data-interval],[data-ticket],[data-modify]",
       );
       if (!target) return;
+      if (target.dataset.modify) {
+        openModify(target.dataset.modify);
+        return;
+      }
       if (target.dataset.ticket) {
         openTicket(target.dataset.ticket, target.dataset.orderSide);
         return;
@@ -1273,6 +1500,7 @@
     window.addEventListener("pagehide", stopAuto);
     renderWatch();
     bindOrderTicket();
+    bindActions();
     try {
       await refreshWatch();
     } catch (error) {

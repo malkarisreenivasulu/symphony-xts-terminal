@@ -1702,3 +1702,21 @@ dialog input {
 #order-dialog [hidden] {
   display: none !important;
 }
+
+#action-dialog {
+  width: min(560px, calc(100vw - 32px));
+  max-height: 90vh;
+  overflow: auto;
+}
+#action-dialog [hidden] {
+  display: none !important;
+}
+#modify-form {
+  display: grid;
+  gap: 14px;
+}
+#action-summary,
+#action-result {
+  white-space: pre-line;
+  line-height: 1.8;
+}

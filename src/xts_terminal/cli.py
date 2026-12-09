@@ -28,7 +28,7 @@ def main():
     run.add_argument(
         "--enable-manual-orders",
         action="store_true",
-        help="Enable user-confirmed LIMIT DAY orders; disabled by default.",
+        help="Enable confirmed LIMIT entries, open-order modification and native square-off; disabled by default.",
     )
     sub.add_parser("configure", help="Configure your own endpoints/existing tokens in hidden terminal prompts")
     doctor = sub.add_parser("doctor", help="Check configuration without exposing secrets")

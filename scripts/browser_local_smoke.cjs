@@ -16,6 +16,41 @@ require("../src/xts_terminal/web/studies.js");
   let manualEnabled = false,
     manualRequests = 0,
     quoteRequests = 0;
+  let modifyRequests = 0,
+    exitRequests = 0;
+  const orderId = "12345678901234567890";
+  const orderRow = {
+    order_id: orderId,
+    symbol: "EXAMPLE",
+    segment: 1,
+    instrument: 14977,
+    product: "CNC",
+    side: "BUY",
+    status: "New",
+    type: "Limit",
+    validity: "DAY",
+    category: "NORMAL",
+    quantity: 10,
+    filled: 2,
+    price: 100,
+    disclosed: 0,
+  };
+  let positionRows = [
+    {
+      symbol: "EXAMPLE",
+      segment: 1,
+      instrument: 14977,
+      product: "CNC",
+      quantity: 5,
+    },
+    {
+      symbol: "SECOND",
+      segment: 1,
+      instrument: 200,
+      product: "NRML",
+      quantity: -3,
+    },
+  ];
   page.on("pageerror", (e) => errors.push(e.message));
   const bars = Array.from({ length: 100 }, (_, i) => ({
     time: 1796700000 + i * 300,
@@ -35,15 +70,56 @@ require("../src/xts_terminal/web/studies.js");
     const request = route.request(),
       url = new URL(request.url());
     requests.push({ method: request.method(), path: url.pathname });
-    let data;
+    let data, message;
     if (url.pathname === "/api/status")
       data = {
         read_only: true,
-        interactive_configured: false,
+        interactive_configured: manualEnabled,
         marketdata_configured: true,
         manual_orders_enabled: manualEnabled,
       };
-    else if (url.pathname === "/api/search")
+    else if (
+      url.pathname === "/api/account/orders" ||
+      url.pathname === "/api/account/positions"
+    ) {
+      const rows = url.pathname.endsWith("/orders") ? [orderRow] : positionRows;
+      return route.fulfill({
+        contentType: "application/json",
+        body: JSON.stringify({
+          ok: true,
+          data: [],
+          view: { supported: true, rows, warnings: [] },
+          fetched_at: "2026-12-09T05:00:00Z",
+        }),
+      });
+    } else if (url.pathname === "/api/manual-order/modify") {
+      modifyRequests++;
+      const body = request.postDataJSON();
+      assert.equal(body.expected.order_id, orderId);
+      assert.equal(typeof body.expected.order_id, "string");
+      assert.equal(body.expected.product, "CNC");
+      assert.equal(body.quantity, 8);
+      assert.equal(body.limit_price, "101");
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      data = { order_id: orderId, status: "MODIFICATION_ACKNOWLEDGED" };
+      message = "Modification acknowledged; refresh order book.";
+    } else if (url.pathname === "/api/manual-order/exit-all") {
+      if (request.method() === "GET")
+        data = { positions: positionRows, view: "NetWise" };
+      else {
+        exitRequests++;
+        assert.deepEqual(request.postDataJSON().positions, positionRows);
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        data = {
+          status: "EXIT_REQUESTS_ACKNOWLEDGED",
+          results: positionRows.map((p) => ({
+            symbol: p.symbol,
+            status: "EXIT_REQUEST_ACKNOWLEDGED",
+          })),
+        };
+        message = "Exit requests acknowledged; flat account not confirmed.";
+      }
+    } else if (url.pathname === "/api/search")
       data = {
         instruments: [
           {
@@ -95,6 +171,7 @@ require("../src/xts_terminal/web/studies.js");
         ok: true,
         fetched_at: "2026-12-09T05:00:00Z",
         data,
+        message,
       }),
     });
   });
@@ -169,17 +246,73 @@ require("../src/xts_terminal/web/studies.js");
   await page.locator("#close-order").click();
   await page.locator(".watch-row").waitFor();
   assert.equal(await page.locator(".watch-row").count(), 1);
+  await page.locator('a[href="#orders"]').first().click();
+  await page.locator(`[data-modify="${orderId}"]`).click();
+  await page.locator("#modify-form").waitFor({ state: "visible" });
+  assert.equal(await page.locator("#modify-quantity").inputValue(), "10");
+  await page.locator("#modify-quantity").fill("8");
+  await page.locator("#modify-price").fill("101");
+  await page.locator('#modify-form button[type="submit"]').click();
+  assert.equal(modifyRequests, 0);
+  assert.match(await page.locator("#action-summary").innerText(), /10 → 8/);
+  await page.locator("#confirm-action").evaluate((button) => {
+    button.click();
+    button.click();
+  });
+  await page.waitForFunction(() =>
+    document
+      .querySelector("#action-result")
+      .textContent.includes("Modification acknowledged"),
+  );
+  assert.equal(modifyRequests, 1);
+  await page.locator("#close-action").click();
+  await page.locator('a[href="#positions"]').first().click();
+  await page.locator("#exit-all-positions").click();
+  await page.waitForFunction(
+    () =>
+      document.querySelector("#action-title").textContent ===
+        "Exit all net positions" &&
+      document.querySelector("#action-dialog").open,
+  );
+  assert.equal(exitRequests, 0);
+  assert.match(await page.locator("#action-summary").innerText(), /Net -3/);
+  await page.locator("#confirm-action").evaluate((button) => {
+    button.click();
+    button.click();
+  });
+  await page.waitForFunction(() =>
+    document
+      .querySelector("#action-result")
+      .textContent.includes("flat account not confirmed"),
+  );
+  assert.equal(exitRequests, 1);
+  await page.locator("#close-action").click();
+  positionRows = [];
+  await page.locator("#exit-all-positions").click();
+  await page
+    .locator("#action-result")
+    .getByText("No open net positions to exit.")
+    .waitFor();
+  assert.equal(await page.locator("#action-review").isVisible(), false);
+  assert.equal(exitRequests, 1);
+  await page.locator("#close-action").click();
   assert.deepEqual(errors, []);
   assert.ok(
     requests.every(
       (r) =>
         r.method === "GET" ||
-        ["/api/quotes", "/api/analyze", "/api/manual-order"].includes(r.path),
+        [
+          "/api/quotes",
+          "/api/analyze",
+          "/api/manual-order",
+          "/api/manual-order/modify",
+          "/api/manual-order/exit-all",
+        ].includes(r.path),
     ),
   );
   await browser.close();
   console.log(
-    "Local-mode browser regression passed: symbols, startup/refresh LTP, charts, persistence and confirmed manual order with duplicate-click prevention; all APIs use synthetic fixtures.",
+    "Local-mode browser regression passed: symbols, startup/refresh LTP, charts, persistence and confirmed entry/modify/exit, empty positions and duplicate-click prevention; all APIs use synthetic fixtures.",
   );
 })().catch((e) => {
   console.error(e);

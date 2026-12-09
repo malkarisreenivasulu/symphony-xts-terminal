@@ -2,6 +2,14 @@
 
 ## Unreleased — 2026-12-09
 
+Add user-confirmed modification of eligible open normal LIMIT DAY orders and
+reviewed Exit all NetWise positions. Both stay behind --enable-manual-orders.
+Modifications preserve identity/product and reject stale snapshots; native exits
+block working orders, recheck each position and stop on uncertainty. No automatic
+cancellation or write retries. Preserve large order IDs as strings. Extend fake
+broker and browser tests; no live modification or square-off is part of testing.
+
+
 Fetch saved-watchlist LTP on startup and from the main Refresh control; show quote
 errors beside quote receipt status. Add manual ticket previews and opt-in
 `--enable-manual-orders` for separately confirmed LIMIT DAY submissions. Default

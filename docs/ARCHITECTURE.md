@@ -27,10 +27,12 @@ calls or external asset/tracker requests in public demo mode. Screenshots are ac
 captures of that synthetic mode. Chart code and Apache notices are bundled locally.
 
 Optional manual orders are isolated in `manual_orders.py`, outside the pinned
-read-only MCP client. The `--enable-manual-orders` run flag registers exactly one
-additional local route, `/api/manual-order`. It validates a confirmed LIMIT DAY
+read-only MCP client. The `--enable-manual-orders` run flag registers the fixed local entry route `/api/manual-order` and confirmed action
+routes `/api/manual-order/modify` and `/api/manual-order/exit-all` (GET previews
+only; POST confirms). It validates a confirmed LIMIT DAY
 ticket and calls the fixed broker `/orders` path once. Browser ticket preview is
 local; only explicit confirmation invokes this route. The default app and public
 demo expose no active submission capability. Fake transports cover all automated
-submission tests. No agent/strategy execution, cancellation or order monitoring is
-introduced by this adapter.
+submission tests. No agent/strategy execution or cancellation is introduced. `order_actions.py`
+implements broker snapshot validation, in-process action deduplication, fixed
+PUT modification/square-off adapters and sequential fail-stop exit batches.
