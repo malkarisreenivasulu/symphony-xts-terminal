@@ -43,3 +43,26 @@ Primary references reviewed 2026-12-04:
 - https://groww.in/charts
 
 Kite/Groww are interaction references, not dependencies or endorsements.
+
+## Jainam candle clock and instrument variants
+
+Some Jainam deployments return OHLC epoch numbers encoding IST wall-clock time,
+not UTC seconds. The terminal supports an explicit deployment setting:
+
+```sh
+python -m xts_terminal run --history-clock ist-wall
+```
+
+This subtracts 19,800 seconds from returned candle timestamps exactly once, then
+retains the requested UTC-window checks. No offset is guessed from a requested
+window, prices are unchanged, and the default `--history-clock utc` preserves the
+shared core's strict UTC behavior. Use `ist-wall` only after verifying the broker
+convention. Other broker timestamp conventions still require an explicit adapter.
+The chart warnings disclose this conversion. This setting applies to history,
+not raw quote timestamps or a claim of exchange freshness.
+
+Search accepts documented segment names and numeric IDs, including numeric-string
+instrument IDs and `ExchangeInstrumentId` capitalization variants. Exact name /
+EQ matches are ranked before fuzzy and derivative results before applying the
+20-result UI limit. Invalid IDs are not offered as instruments. Adding a symbol
+now fetches a quote immediately; use the linked symbol to open its chart.

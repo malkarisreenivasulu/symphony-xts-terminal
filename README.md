@@ -75,6 +75,11 @@ Open **http://127.0.0.1:8770**. No session yet? The local app shows setup and un
 states; it never replaces a failed account request with demo data. Existing MCP
 users can reuse their private configuration without entering sessions again.
 
+For Jainam deployments with IST wall-clock candle epochs, start with
+`python -m xts_terminal run --history-clock ist-wall`; see
+[broker compatibility](docs/COMPATIBILITY.md#jainam-candle-clock-and-instrument-variants).
+The default candle clock remains strict UTC.
+
 Full instructions: **[step-by-step setup](docs/GETTING_STARTED.md)**.
 
 ## Screenshots from the working demo

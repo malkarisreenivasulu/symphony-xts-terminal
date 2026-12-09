@@ -119,6 +119,32 @@
     $("notice").textContent = message || "";
   };
   const key = (item) => `${item.segment}:${item.instrument}`;
+  function segmentId(value) {
+    return Number(
+      { NSECM: 1, NSEFO: 2, NSECD: 3, BSECM: 11, BSEFO: 12, MCXFO: 51 }[
+        String(value).toUpperCase()
+      ] ?? value,
+    );
+  }
+  function normalizeInstrument(row) {
+    const fields = Object.fromEntries(
+      Object.entries(row).map(([k, v]) => [k.toLowerCase(), v]),
+    );
+    return {
+      symbol: String(
+        fields.displayname ||
+          fields.namewithseries ||
+          fields.tradingsymbol ||
+          fields.name ||
+          fields.description ||
+          fields.exchangeinstrumentid ||
+          "",
+      ),
+      name: String(fields.description || fields.name || ""),
+      segment: segmentId(fields.exchangesegment),
+      instrument: Number(fields.exchangeinstrumentid),
+    };
+  }
   function validItem(item) {
     return (
       item &&
@@ -245,7 +271,7 @@
     for (const w of state.watch) {
       const q = result.data.quotes.find(
         (q) =>
-          Number(q.ExchangeSegment) === Number(w.segment) &&
+          segmentId(q.ExchangeSegment) === Number(w.segment) &&
           Number(q.ExchangeInstrumentID ?? q.ExchangeInstrumentId) ===
             Number(w.instrument),
       );
@@ -637,6 +663,12 @@
         body: JSON.stringify({ bars, interval, ...state.settings }),
       });
       analysis = calculated.data;
+      analysis.warnings = [
+        ...new Set([
+          ...(result.data.warnings || []),
+          ...(analysis.warnings || []),
+        ]),
+      ];
       bars = analysis.bars;
     }
     $("snapshot-label").textContent = demo
@@ -858,21 +890,7 @@
       else {
         const result = await api(`search?q=${encodeURIComponent(query)}`);
         items = result.data.instruments
-          .map((row) => ({
-            symbol:
-              row.DisplayName ||
-              row.NameWithSeries ||
-              row.Description ||
-              row.Name ||
-              String(row.ExchangeInstrumentID),
-            name: row.Description || row.Name,
-            segment: Number(
-              { NSECM: 1, NSEFO: 2, NSECD: 3, BSECM: 11, BSEFO: 12, MCXFO: 51 }[
-                row.ExchangeSegment
-              ] || row.ExchangeSegment,
-            ),
-            instrument: Number(row.ExchangeInstrumentID),
-          }))
+          .map(normalizeInstrument)
           .filter(validItem);
       }
       if (revision !== searchRevision) return;
@@ -888,7 +906,7 @@
       $("search-results").textContent = error.message;
     }
   }
-  function add(item) {
+  async function add(item) {
     if (!validItem(item)) return;
     if (state.watch.some((w) => key(w) === key(item))) {
       notice("This instrument is already in your watchlist.");
@@ -902,7 +920,12 @@
     persist();
     renderWatch();
     $("instrument-dialog").close();
-    if (state.page === "watchlist") loadPage();
+    try {
+      await refreshWatch();
+      await loadPage(true);
+    } catch (error) {
+      notice(error.message);
+    }
   }
   function stopAuto() {
     clearTimeout(state.timer);
@@ -1080,6 +1103,11 @@
     await navigate();
   }
   // Expose only pure helpers for consistency and CSV tests, never configuration or sessions.
-  globalThis.XTSTerminalUtils = { csv, validItem };
+  globalThis.XTSTerminalUtils = {
+    csv,
+    validItem,
+    normalizeInstrument,
+    segmentId,
+  };
   init();
 })();

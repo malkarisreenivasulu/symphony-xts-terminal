@@ -6,10 +6,10 @@ from pathlib import Path
 
 import uvicorn
 from symphony_xts_mcp.config import load
-from symphony_xts_mcp.service import Service
 
 from . import __version__
 from .app import create_app
+from .service import TerminalService
 
 
 def main():
@@ -19,6 +19,12 @@ def main():
     sub = parser.add_subparsers(dest="command", required=True)
     run = sub.add_parser("run", help="Serve the terminal on localhost")
     run.add_argument("--port", type=int, default=8770)
+    run.add_argument(
+        "--history-clock",
+        choices=("utc", "ist-wall"),
+        default="utc",
+        help="Candle epoch convention: Jainam deployments may require ist-wall; default UTC stays strict.",
+    )
     sub.add_parser("configure", help="Configure your own endpoints/existing tokens in hidden terminal prompts")
     doctor = sub.add_parser("doctor", help="Check configuration without exposing secrets")
     doctor.add_argument("--online", action="store_true")
@@ -38,7 +44,7 @@ def main():
         parser.error("Choose an unprivileged port between 1024 and 65535.")
     print(f"XTS Terminal: http://127.0.0.1:{args.port}", flush=True)
     uvicorn.run(
-        create_app(Service(loader=lambda: load(args.config))),
+        create_app(TerminalService(loader=lambda: load(args.config), history_clock=args.history_clock)),
         host="127.0.0.1",
         port=args.port,
         log_level="warning",

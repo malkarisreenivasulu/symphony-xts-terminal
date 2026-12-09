@@ -1,1 +1,12 @@
-{"name":"symphony-xts-terminal-browser-checks","private":true,"scripts":{"test:browser":"node scripts/browser_smoke.cjs"},"devDependencies":{"playwright":"1.58.2","prettier":"3.8.1"}}
+{
+  "name": "symphony-xts-terminal-browser-checks",
+  "private": true,
+  "scripts": {
+    "test:browser": "node scripts/browser_smoke.cjs",
+    "test:browser:local": "node scripts/browser_local_smoke.cjs"
+  },
+  "devDependencies": {
+    "playwright": "1.58.2",
+    "prettier": "3.8.1"
+  }
+}

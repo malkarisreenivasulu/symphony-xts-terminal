@@ -13,6 +13,7 @@ from symphony_xts_mcp.models import SECONDS, Instrument, TrendRequest
 from symphony_xts_mcp.service import Service
 
 from .normalize import account_view
+from .service import TerminalService
 
 ASSETS = Path(__file__).with_name("web")
 SECTIONS = {
@@ -43,7 +44,7 @@ def json_response(value, status_code=200, headers=None):
 
 
 def create_app(service: Service | None = None):
-    service = service or Service()
+    service = service or TerminalService()
 
     def page(request):
         return FileResponse(ASSETS / "index.html")

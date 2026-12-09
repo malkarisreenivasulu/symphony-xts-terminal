@@ -90,3 +90,14 @@ No buy/sell/cancel/transfer controls exist.
 
 The public GitHub Pages demo is separate and always synthetic. It cannot connect
 your account. Use the local app for real data and never expose it directly online.
+
+### Jainam charts reject candle timestamps
+
+If verified Jainam candles encode IST wall-clock epochs, start with:
+
+```sh
+python -m xts_terminal run --history-clock ist-wall
+```
+
+See [broker compatibility](COMPATIBILITY.md#jainam-candle-clock-and-instrument-variants).
+The default UTC clock is unchanged. This is not automatic timezone guessing.
